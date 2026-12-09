@@ -81,7 +81,6 @@ class _RegistrationPageState extends State<RegistrationPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Back arrow
                 IconButton(
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(
@@ -97,8 +96,6 @@ class _RegistrationPageState extends State<RegistrationPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SizedBox(height: 16),
-
-                      // Heading
                       Text(
                         'Create your account',
                         style: GoogleFonts.fraunces(
@@ -116,8 +113,6 @@ class _RegistrationPageState extends State<RegistrationPage> {
                         ),
                       ),
                       const SizedBox(height: 28),
-
-                      // Username
                       _label('Username'),
                       TextFormField(
                         controller: _usernameController,
@@ -129,8 +124,6 @@ class _RegistrationPageState extends State<RegistrationPage> {
                             : null,
                       ),
                       const SizedBox(height: 20),
-
-                      // Password
                       _label('Password'),
                       TextFormField(
                         controller: _passwordController,
@@ -158,8 +151,6 @@ class _RegistrationPageState extends State<RegistrationPage> {
                             : null,
                       ),
                       const SizedBox(height: 32),
-
-                      // Create button
                       SizedBox(
                         width: double.infinity,
                         height: 52,

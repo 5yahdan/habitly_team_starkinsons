@@ -15,7 +15,6 @@ class GoogleSignInPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Back arrow
               IconButton(
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(
@@ -32,8 +31,6 @@ class GoogleSignInPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SizedBox(height: 24),
-
-                      // Small logo
                       Container(
                         width: 56,
                         height: 56,
@@ -52,8 +49,6 @@ class GoogleSignInPage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 24),
-
-                      // Heading
                       Text(
                         'Continue with Google',
                         style: GoogleFonts.fraunces(
@@ -71,8 +66,6 @@ class GoogleSignInPage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 28),
-
-                      // What Habitly uses
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(20),
@@ -104,11 +97,7 @@ class GoogleSignInPage extends StatelessWidget {
                           ],
                         ),
                       ),
-
-                      // Pushes the buttons to the bottom
                       const Spacer(),
-
-                      // Main button
                       SizedBox(
                         width: double.infinity,
                         height: 52,
@@ -135,8 +124,6 @@ class GoogleSignInPage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
-
-                      // Switch to username sign-up
                       Center(
                         child: TextButton(
                           onPressed: () {
@@ -171,7 +158,6 @@ class GoogleSignInPage extends StatelessWidget {
   }
 }
 
-/// One line in the "Habitly will use" card: an icon and a short text.
 class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String text;
