@@ -34,6 +34,32 @@ class Task {
     );
   }
 
+  /// Turns the task into data that can be saved (LOCAL STORAGE).
+  Map<String, dynamic> toJson() => {
+    'title': title,
+    'description': description,
+    'timeToComplete': timeToComplete,
+    'reminder': reminder,
+    'due': due.toIso8601String(),
+    'priority': priority,
+    'tags': tags,
+    'done': done,
+  };
+
+  /// Builds a task back from saved data.
+  factory Task.fromJson(Map<String, dynamic> json) {
+    return Task(
+      title: json['title'] as String,
+      description: json['description'] as String? ?? '',
+      timeToComplete: json['timeToComplete'] as String? ?? '30 min',
+      reminder: json['reminder'] as String? ?? '1 hour before',
+      due: DateTime.parse(json['due'] as String),
+      priority: json['priority'] as String? ?? 'Medium',
+      tags: List<String>.from(json['tags'] as List? ?? const []),
+      done: json['done'] as bool? ?? false,
+    );
+  }
+
   /// Days until due: 0 = today, 1 = tomorrow, negative = overdue.
   int get daysLeft {
     final now = DateTime.now();

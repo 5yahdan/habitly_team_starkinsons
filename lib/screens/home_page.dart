@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/task.dart';
+import '../services/storage.dart';
 import 'landing_page.dart';
 import 'new_task_page.dart';
 import 'widget_page.dart';
@@ -17,17 +18,79 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _tabIndex = 0;
+  bool _loading = true;
+  String _username = '';
   final List<Task> _tasks = [];
 
-  // CREATE: called by the New task tab
+  @override
+  void initState() {
+    super.initState();
+    _loadSaved();
+  }
+
+  // LOCAL STORAGE: load the saved tasks and username when the app opens
+  Future<void> _loadSaved() async {
+    if (widget.username.isNotEmpty) {
+      await Storage.saveString('username', widget.username);
+    }
+    final name = await Storage.loadString('username', '');
+    final saved = await Storage.loadTasks();
+    if (!mounted) return;
+    setState(() {
+      _username = name;
+      _tasks
+        ..clear()
+        ..addAll(saved);
+      _loading = false;
+    });
+  }
+
+  // LOCAL STORAGE: save after every change
+  void _saveTasks() => Storage.saveTasks(_tasks);
+
+  void _showMessage(String text, {SnackBarAction? action}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text), action: action));
+  }
+
+  // CREATE
   void _addTask(Task task) {
     setState(() {
       _tasks.add(task);
       _tabIndex = 0; // back to Home
     });
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('Saved "${task.title}"')));
+    _saveTasks();
+    _showMessage('Saved "${task.title}"');
+  }
+
+  // UPDATE: open the form filled in with the task
+  void _editTask(Task task) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (routeContext) => Scaffold(
+          body: SafeArea(
+            child: NewTaskPage(
+              task: task,
+              onSave: (updated) {
+                Navigator.pop(routeContext);
+                _replaceTask(task, updated);
+              },
+              onBack: () => Navigator.pop(routeContext),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _replaceTask(Task oldTask, Task newTask) {
+    final index = _tasks.indexOf(oldTask);
+    if (index == -1) return;
+    setState(() => _tasks[index] = newTask);
+    _saveTasks();
+    _showMessage('Updated "${newTask.title}"');
   }
 
   // UPDATE: tick a task done or not done
@@ -35,6 +98,7 @@ class _HomePageState extends State<HomePage> {
     final index = _tasks.indexOf(task);
     if (index == -1) return;
     setState(() => _tasks[index] = task.copyWith(done: !task.done));
+    _saveTasks();
   }
 
   // DELETE, with Undo
@@ -42,42 +106,49 @@ class _HomePageState extends State<HomePage> {
     final index = _tasks.indexOf(task);
     if (index == -1) return;
     setState(() => _tasks.removeAt(index));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Deleted "${task.title}"'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => setState(() => _tasks.insert(index, task)),
-          ),
-        ),
-      );
+    _saveTasks();
+    _showMessage(
+      'Deleted "${task.title}"',
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () {
+          setState(() => _tasks.insert(index, task));
+          _saveTasks();
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        // IndexedStack keeps each tab's state when you switch tabs
-        child: IndexedStack(
-          index: _tabIndex,
-          children: [
-            _HomeTab(
-              username: widget.username,
-              tasks: _tasks,
-              onAdd: () => setState(() => _tabIndex = 1),
-              onToggleDone: _toggleDone,
-              onDelete: _deleteTask,
-            ),
-            NewTaskPage(
-              onSave: _addTask,
-              onBack: () => setState(() => _tabIndex = 0),
-            ),
-            WidgetPage(tasks: _tasks),
-            const SettingsPage(),
-          ],
-        ),
+        child: _loading
+            ? const Center(
+                child: CircularProgressIndicator(
+                  color: HabitlyColors.terracotta,
+                ),
+              )
+            // IndexedStack keeps each tab's state when you switch tabs
+            : IndexedStack(
+                index: _tabIndex,
+                children: [
+                  _HomeTab(
+                    username: _username,
+                    tasks: _tasks,
+                    onAdd: () => setState(() => _tabIndex = 1),
+                    onEdit: _editTask,
+                    onToggleDone: _toggleDone,
+                    onDelete: _deleteTask,
+                  ),
+                  NewTaskPage(
+                    onSave: _addTask,
+                    onBack: () => setState(() => _tabIndex = 0),
+                  ),
+                  WidgetPage(tasks: _tasks),
+                  const SettingsPage(),
+                ],
+              ),
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _tabIndex,
@@ -113,6 +184,7 @@ class _HomeTab extends StatelessWidget {
   final String username;
   final List<Task> tasks;
   final VoidCallback onAdd;
+  final void Function(Task) onEdit;
   final void Function(Task) onToggleDone;
   final void Function(Task) onDelete;
 
@@ -120,6 +192,7 @@ class _HomeTab extends StatelessWidget {
     required this.username,
     required this.tasks,
     required this.onAdd,
+    required this.onEdit,
     required this.onToggleDone,
     required this.onDelete,
   });
@@ -164,13 +237,25 @@ class _HomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // DYNAMIC LISTVIEW: item 0 is the top part, the rest are the tasks
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      itemCount: tasks.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) return _buildTop();
+        return _taskTile(tasks[index - 1]);
+      },
+    );
+  }
+
+  Widget _buildTop() {
     final open = tasks.where((t) => !t.done).toList();
     final almostDue = open.where((t) => t.daysLeft <= 1).toList()
       ..sort((a, b) => a.due.compareTo(b.due));
     final highest = open.where((t) => t.priority == 'High').toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Greeting, date and + button
         Row(
@@ -238,11 +323,10 @@ class _HomeTab extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.only(bottom: 10),
             child: Text(
-              'Tick a task when it’s done. Swipe left to delete.',
+              'Tap to edit. Tick when done. Swipe left to delete.',
               style: TextStyle(fontSize: 12, color: HabitlyColors.muted),
             ),
           ),
-          for (final task in tasks) _taskTile(task),
         ],
       ],
     );
@@ -263,17 +347,22 @@ class _HomeTab extends StatelessWidget {
     );
   }
 
-  /// Two cards side by side; one card still takes half the width.
+  /// LAYOUTBUILDER: 2 cards per row on phones, 4 on wide screens.
   Widget _cardRow(List<Task> list, Widget Function(Task) buildCard) {
-    return Row(
-      children: [
-        for (int i = 0; i < 2; i++) ...[
-          if (i > 0) const SizedBox(width: 12),
-          Expanded(
-            child: i < list.length ? buildCard(list[i]) : const SizedBox(),
-          ),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final perRow = constraints.maxWidth >= 600 ? 4 : 2;
+        return Row(
+          children: [
+            for (int i = 0; i < perRow; i++) ...[
+              if (i > 0) const SizedBox(width: 12),
+              Expanded(
+                child: i < list.length ? buildCard(list[i]) : const SizedBox(),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 
@@ -375,48 +464,52 @@ class _HomeTab extends StatelessWidget {
           ),
           child: const Icon(Icons.delete_outline, color: Colors.white),
         ),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(4, 6, 16, 6),
-          decoration: BoxDecoration(
-            color: _tileColor,
+        child: Material(
+          color: _tileColor,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
             borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              Checkbox(
-                value: task.done,
-                onChanged: (_) => onToggleDone(task),
-                shape: const CircleBorder(),
-                activeColor: HabitlyColors.terracotta,
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task.title,
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: task.done
-                            ? HabitlyColors.muted
-                            : HabitlyColors.ink,
-                        decoration: task.done
-                            ? TextDecoration.lineThrough
-                            : null,
-                      ),
+            onTap: () => onEdit(task),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 6, 16, 6),
+              child: Row(
+                children: [
+                  Checkbox(
+                    value: task.done,
+                    onChanged: (_) => onToggleDone(task),
+                    shape: const CircleBorder(),
+                    activeColor: HabitlyColors.terracotta,
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          task.title,
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: task.done
+                                ? HabitlyColors.muted
+                                : HabitlyColors.ink,
+                            decoration: task.done
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: HabitlyColors.muted,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: HabitlyColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

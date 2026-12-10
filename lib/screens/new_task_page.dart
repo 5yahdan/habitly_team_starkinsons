@@ -3,12 +3,18 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/task.dart';
 import 'landing_page.dart';
 
-/// The "Tasks" tab: the New task form from the design.
+/// The New task form. With a task given, it becomes "Edit task".
 class NewTaskPage extends StatefulWidget {
+  final Task? task;
   final void Function(Task) onSave;
   final VoidCallback onBack;
 
-  const NewTaskPage({super.key, required this.onSave, required this.onBack});
+  const NewTaskPage({
+    super.key,
+    this.task,
+    required this.onSave,
+    required this.onBack,
+  });
 
   @override
   State<NewTaskPage> createState() => _NewTaskPageState();
@@ -33,11 +39,32 @@ class _NewTaskPageState extends State<NewTaskPage> {
     '1 day before',
   ];
 
-  String _timeToComplete = '30 min';
-  String _reminder = '1 hour before';
-  DateTime _due = DateTime.now().add(const Duration(days: 1));
-  String _priority = 'Medium';
+  late String _timeToComplete;
+  late String _reminder;
+  late DateTime _due;
+  late String _priority;
   final Set<String> _tags = {};
+
+  bool get _isEditing => widget.task != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _fillForm(widget.task);
+  }
+
+  /// Fills the form with a task's values, or with defaults for a new task.
+  void _fillForm(Task? task) {
+    _titleController.text = task?.title ?? '';
+    _descriptionController.text = task?.description ?? '';
+    _timeToComplete = task?.timeToComplete ?? '30 min';
+    _reminder = task?.reminder ?? '1 hour before';
+    _due = task?.due ?? DateTime.now().add(const Duration(days: 1));
+    _priority = task?.priority ?? 'Medium';
+    _tags
+      ..clear()
+      ..addAll(task?.tags ?? []);
+  }
 
   @override
   void dispose() {
@@ -70,20 +97,15 @@ class _NewTaskPageState extends State<NewTaskPage> {
         due: _due,
         priority: _priority,
         tags: _tags.toList(),
+        done: widget.task?.done ?? false,
       ),
     );
 
-    // Empty the form for the next task
-    FocusScope.of(context).unfocus();
-    _titleController.clear();
-    _descriptionController.clear();
-    setState(() {
-      _timeToComplete = '30 min';
-      _reminder = '1 hour before';
-      _due = DateTime.now().add(const Duration(days: 1));
-      _priority = 'Medium';
-      _tags.clear();
-    });
+    // A new-task form empties itself for the next task
+    if (!_isEditing) {
+      FocusScope.of(context).unfocus();
+      setState(() => _fillForm(null));
+    }
   }
 
   InputDecoration _fieldStyle() {
@@ -156,7 +178,6 @@ class _NewTaskPageState extends State<NewTaskPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Back arrow + heading
             Row(
               children: [
                 IconButton(
@@ -166,10 +187,10 @@ class _NewTaskPageState extends State<NewTaskPage> {
                     color: HabitlyColors.terracotta,
                     size: 30,
                   ),
-                  tooltip: 'Back to Home',
+                  tooltip: 'Back',
                 ),
                 Text(
-                  'New task',
+                  _isEditing ? 'Edit task' : 'New task',
                   style: GoogleFonts.fraunces(
                     fontSize: 28,
                     fontWeight: FontWeight.w900,
@@ -300,9 +321,9 @@ class _NewTaskPageState extends State<NewTaskPage> {
                         foregroundColor: Colors.white,
                         shape: const StadiumBorder(),
                       ),
-                      child: const Text(
-                        'Save task',
-                        style: TextStyle(
+                      child: Text(
+                        _isEditing ? 'Save changes' : 'Save task',
+                        style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),

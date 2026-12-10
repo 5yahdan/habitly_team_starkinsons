@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/storage.dart';
 import 'landing_page.dart';
 
-/// The "Settings" tab: theme and notification sound.
+/// The "Settings" tab. Choices are saved on the phone.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -14,6 +15,25 @@ class _SettingsPageState extends State<SettingsPage> {
   String _theme = 'Light';
   String _sound = 'Chime';
   double _volume = 0.7;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  // LOCAL STORAGE: load saved settings
+  Future<void> _loadSettings() async {
+    final theme = await Storage.loadString('theme', 'Light');
+    final sound = await Storage.loadString('sound', 'Chime');
+    final volume = await Storage.loadDouble('volume', 0.7);
+    if (!mounted) return;
+    setState(() {
+      _theme = theme;
+      _sound = sound;
+      _volume = volume;
+    });
+  }
 
   ButtonStyle get _segmentStyle => SegmentedButton.styleFrom(
     selectedBackgroundColor: HabitlyColors.terracotta,
@@ -67,7 +87,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
 
-        // Theme
         _sectionTitle('Theme'),
         SegmentedButton<String>(
           segments: const [
@@ -75,12 +94,14 @@ class _SettingsPageState extends State<SettingsPage> {
             ButtonSegment(value: 'Dark', label: Text('Dark')),
           ],
           selected: {_theme},
-          onSelectionChanged: (s) => setState(() => _theme = s.first),
+          onSelectionChanged: (s) {
+            setState(() => _theme = s.first);
+            Storage.saveString('theme', _theme);
+          },
           showSelectedIcon: false,
           style: _segmentStyle,
         ),
 
-        // Notifications
         _sectionTitle('Notifications'),
         _label('Sound'),
         SegmentedButton<String>(
@@ -91,7 +112,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ButtonSegment(value: 'Silent', label: Text('Silent')),
           ],
           selected: {_sound},
-          onSelectionChanged: (s) => setState(() => _sound = s.first),
+          onSelectionChanged: (s) {
+            setState(() => _sound = s.first);
+            Storage.saveString('sound', _sound);
+          },
           showSelectedIcon: false,
           style: _segmentStyle,
         ),
@@ -101,6 +125,7 @@ class _SettingsPageState extends State<SettingsPage> {
         Slider(
           value: _volume,
           onChanged: silent ? null : (value) => setState(() => _volume = value),
+          onChangeEnd: (value) => Storage.saveDouble('volume', value),
           activeColor: HabitlyColors.terracotta,
           inactiveColor: HabitlyColors.outline,
         ),
